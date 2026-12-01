@@ -3,6 +3,10 @@
 {% block judul %}Dashboard{% endblock %}
 
 {% block admin_content %}
+<div class="d-flex justify-content-end mb-3">
+    <a class="btn btn-tema btn-sm" href="{{ url_for('admin_tambah_matakuliah') }}">+ Tambah Matakuliah</a>
+</div>
+
 {# Stat card: data statistik dikirim dari app.py (list of dict) #}
 <div class="row g-3 mb-4">
     {% for s in statistik %}

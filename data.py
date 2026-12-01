@@ -21,3 +21,9 @@ MATAKULIAH = [
     {"id": 14, "nama": "STATISTIKA DAN PROBABILITAS", "semester": 2, "nilai": "B"},
     {"id": 15, "nama": "TEKNOLOGI INFORMASI DAN APLIKASI BISNIS BERKEMBANG", "semester": 2, "nilai": "AB"},
 ]
+
+# Pilihan nilai untuk form tambah matakuliah (kosong = belum dipilih)
+NILAI_PILIHAN = [("", "Pilih nilai")] + [(huruf, huruf) for huruf in BOBOT_NILAI]
+
+# Pesan dari form kontak (disimpan di memori, tampil di admin)
+PESAN_MASUK = []

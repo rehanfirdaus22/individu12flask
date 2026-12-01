@@ -309,6 +309,20 @@ body {
     opacity: 0.9;
 }
 
+/* ---------- Pesan flash ---------- */
+.flash-area {
+    position: fixed;
+    top: 4.25rem; /* tepat di bawah navbar */
+    right: 1rem;
+    z-index: 1050;
+    width: min(calc(100% - 2rem), 420px);
+}
+
+.admin-pills {
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
 /* ---------- Footer ---------- */
 .footer {
     background: var(--soft); /* sama dengan section di atasnya, supaya gelombang menyatu */

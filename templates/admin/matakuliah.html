@@ -3,7 +3,10 @@
 {% block judul %}Data Matakuliah{% endblock %}
 
 {% block admin_content %}
-<p class="text-muted">{{ daftar | length }} matakuliah tercatat.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <p class="text-muted mb-0">{{ daftar | length }} matakuliah tercatat.</p>
+    <a class="btn btn-tema btn-sm" href="{{ url_for('admin_tambah_matakuliah') }}">+ Tambah Matakuliah</a>
+</div>
 
 <div class="table-card">
     <div class="table-responsive">
@@ -15,6 +18,7 @@
                     <th scope="col" class="col-semester text-center">Semester</th>
                     <th scope="col" class="col-nilai text-center">Nilai</th>
                     <th scope="col" class="col-nilai text-center">Bobot</th>
+                    <th scope="col" class="col-aksi text-center">Aksi</th>
                 </tr>
             </thead>
             <tbody>
@@ -25,6 +29,14 @@
                     <td class="text-center">{{ mk.semester }}</td>
                     <td class="text-center"><span class="badge text-bg-{{ mk.nilai | warna_nilai }}">{{ mk.nilai }}</span></td>
                     <td class="text-center">{{ "%.1f" | format(mk.bobot) }}</td>
+                    <td class="text-center">
+                        {# Form HTML biasa: token CSRF dipasang manual lewat csrf_token() #}
+                        <form method="post" action="{{ url_for('admin_hapus_matakuliah', mk_id=mk.id) }}"
+                              onsubmit="return confirm('Hapus matakuliah ini?');">
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <button type="submit" class="btn btn-outline-danger btn-sm">Hapus</button>
+                        </form>
+                    </td>
                 </tr>
                 {% else %}
                 <tr><td colspan="5" class="text-center text-muted py-4">Belum ada data.</td></tr>

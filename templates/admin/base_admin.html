@@ -12,6 +12,8 @@
                 <nav class="nav flex-column gap-1">
                     <a class="nav-link {{ 'active' if request.endpoint == 'admin_dashboard' }}" href="{{ url_for('admin_dashboard') }}">Dashboard</a>
                     <a class="nav-link {{ 'active' if request.endpoint == 'admin_matakuliah' }}" href="{{ url_for('admin_matakuliah') }}">Data Matakuliah</a>
+                    <a class="nav-link {{ 'active' if request.endpoint == 'admin_tambah_matakuliah' }}" href="{{ url_for('admin_tambah_matakuliah') }}">Tambah Matakuliah</a>
+                    <a class="nav-link {{ 'active' if request.endpoint == 'admin_pesan' }}" href="{{ url_for('admin_pesan') }}">Pesan Masuk</a>
                 </nav>
                 <hr>
                 <a class="nav-link text-muted" href="{{ url_for('index') }}">&larr; Lihat situs</a>
@@ -21,7 +23,9 @@
                 {# Menu pengganti sidebar di layar kecil #}
                 <nav class="nav nav-pills admin-pills d-md-none mb-3">
                     <a class="nav-link {{ 'active' if request.endpoint == 'admin_dashboard' }}" href="{{ url_for('admin_dashboard') }}">Dashboard</a>
-                    <a class="nav-link {{ 'active' if request.endpoint == 'admin_matakuliah' }}" href="{{ url_for('admin_matakuliah') }}">Data Matakuliah</a>
+                    <a class="nav-link {{ 'active' if request.endpoint == 'admin_matakuliah' }}" href="{{ url_for('admin_matakuliah') }}">Data  </a>
+                    <a class="nav-link {{ 'active' if request.endpoint == 'admin_tambah_matakuliah' }}" href="{{ url_for('admin_tambah_matakuliah') }}">Tambah</a>
+                    <a class="nav-link {{ 'active' if request.endpoint == 'admin_pesan' }}" href="{{ url_for('admin_pesan') }}">Pesan</a>
                 </nav>
 
                 {# Topbar halaman: judul dan nama admin #}
