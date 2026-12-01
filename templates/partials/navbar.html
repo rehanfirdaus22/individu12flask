@@ -1,0 +1,27 @@
+{# Menu aktif dinamis: request.endpoint berisi nama fungsi route yang sedang dibuka.
+   Kolom ketiga adalah daftar endpoint yang membuat menu itu tampil aktif. #}
+{% set menu = [
+    ("index", "Beranda", ["index"]),
+    ("pencapaian", "Pencapaian", ["pencapaian"]),
+    ("admin_dashboard", "Dashboard Admin", ["admin_dashboard", "admin_matakuliah"]),
+] %}
+
+<nav class="navbar navbar-expand-lg bg-body-tertiary fixed-top shadow-sm">
+    <div class="container-fluid container-lg">
+        <a class="navbar-brand" href="{{ url_for('index') }}">Profil Saya</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarMenu" aria-controls="navbarMenu" aria-expanded="false" aria-label="Buka menu">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarMenu">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                {% for endpoint, label, grup in menu %}
+                <li class="nav-item">
+                    <a class="nav-link {{ 'active' if request.endpoint in grup }}"
+                       {% if request.endpoint in grup %}aria-current="page"{% endif %}
+                       href="{{ url_for(endpoint) }}">{{ label }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+</nav>
