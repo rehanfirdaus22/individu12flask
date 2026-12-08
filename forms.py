@@ -2,7 +2,7 @@
 # Definisi form memakai Flask-WTF. Setiap field adalah atribut class beserta validatornya.
 
 from flask_wtf import FlaskForm
-from wtforms import IntegerField, SelectField, StringField, SubmitField, TextAreaField
+from wtforms import IntegerField, PasswordField, SelectField, StringField, SubmitField, TextAreaField
 from wtforms.validators import (
     DataRequired, Email, InputRequired, Length, NumberRange, Optional, Regexp, ValidationError
 )
@@ -75,3 +75,16 @@ class MatakuliahForm(FlaskForm):
         for mk in MATAKULIAH:
             if mk["nama"] == nama and mk["semester"] == self.semester.data:
                 raise ValidationError("Matakuliah ini sudah ada di semester tersebut.")
+
+
+class LoginForm(FlaskForm):
+    """Form login (publik)."""
+
+    username = StringField("Username", validators=[
+        DataRequired(message="Username wajib diisi."),
+        Length(max=50, message="Username terlalu panjang."),
+    ])
+    password = PasswordField("Password", validators=[
+        DataRequired(message="Password wajib diisi."),
+    ])
+    submit = SubmitField("Login")

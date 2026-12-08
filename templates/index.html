@@ -34,11 +34,24 @@
                         <p>Nilai matakuliah semester 1 dan 2, lengkap dengan pencarian, filter, dan form tambah data.</p>
                     </a>
                 </div>
+                {# Kartu kedua menyesuaikan peran: admin, member, atau tamu #}
                 <div class="col-12 col-md-6 col-lg-5">
+                    {% if session.get("role") == "admin" %}
                     <a class="cta-card" href="{{ url_for('admin_dashboard') }}">
                         <h3>Dashboard Admin</h3>
                         <p>Ringkasan angka penting dan tabel data matakuliah dalam tampilan admin.</p>
                     </a>
+                    {% elif session.get("username") %}
+                    <a class="cta-card" href="{{ url_for('akun') }}">
+                        <h3>Akun Saya</h3>
+                        <p>Lihat data akunmu dan pesan yang pernah kamu kirim.</p>
+                    </a>
+                    {% else %}
+                    <a class="cta-card" href="{{ url_for('login') }}">
+                        <h3>Login</h3>
+                        <p>Masuk sebagai admin atau member untuk membuka fitur akun.</p>
+                    </a>
+                    {% endif %}
                 </div>
             </div>
         </div>
