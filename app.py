@@ -17,7 +17,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from auth import login_required, role_required, user_saat_ini
 from config import Config
-from data import BOBOT_NILAI, MATAKULIAH, PESAN_MASUK
+from data import BOBOT_NILAI
 from extensions import db
 from forms import KontakForm, LoginForm, MatakuliahForm
 from models import Matakuliah, Pesan
@@ -198,7 +198,7 @@ def pesan_saya():
     milik_saya = db.session.scalars(
         db.select(Pesan).filter_by(username=session["username"]).order_by(Pesan.id.desc())
     ).all()
-    return render_template("pesan_saya.html", daftar=milik_saya[::-1])  # terbaru di atas
+    return render_template("pesan_saya.html", daftar=milik_saya)  # terbaru di atas
 
 
 # ---------- Route halaman admin (login + peran admin) ----------
@@ -267,7 +267,7 @@ def admin_hapus_matakuliah(mk_id):
 @role_required("admin")
 def admin_pesan():
     daftar = db.session.scalars(db.select(Pesan).order_by(Pesan.id.desc())).all()  # terbaru di atas
-    return render_template("admin/pesan.html", daftar=PESAN_MASUK[::-1])  # terbaru di atas
+    return render_template("admin/pesan.html", daftar=daftar)  # terbaru di atas
 
 
 # ---------- API dengan token JWT ----------
@@ -297,7 +297,7 @@ def api_profil():
 @jwt_required()
 def api_matakuliah():
     daftar = ambil_matakuliah()
-    return {"jumlah": len(daftar), "data": daftar()}
+    return {"jumlah": len(daftar), "data": daftar}
 
 
 # Dilindungi token dan peran: hanya token milik admin yang boleh membaca pesan masuk
@@ -307,7 +307,7 @@ def api_pesan():
     if get_jwt()["role"] != "admin":
         return {"msg": "Hanya untuk admin yang boleh mengakses data ini."}, 403
     daftar = db.session.scalars(db.select(Pesan).order_by(Pesan.id.desc())).all()
-    return {"jumlah": len(PESAN_MASUK), "data": PESAN_MASUK}
+    return {"jumlah": len(daftar), "data": [p.to_dict() for p in daftar]}
 
 
 # ---------- Halaman error ----------
@@ -322,7 +322,7 @@ def halaman_tidak_ditemukan(error):
 
 
 # Token CSRF hilang, salah, atau kedaluwarsa
-@app.errorhandler(CSRFError)
+@app.errorhandler(SQLAlchemyError)
 def database_bermasalah(error):
     db.session.rollback()
     app.logger.exception("Kesalahan database")
@@ -337,5 +337,5 @@ def csrf_gagal(error):
     return render_template("400.html", alasan=error.description), 400
 
 if __name__ == "__main__":
-    # Debug hanya menyala bila FLASK_DEBUG=1 (di file .env lokal). Di produksi dipakai gunicorn, bukan baris ini.
+    # Debug hanya menyala bila FLASK_DEBUG=1 (di file .env lokal).
     app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
