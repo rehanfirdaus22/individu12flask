@@ -17,7 +17,7 @@
                         <tbody>
                             {% for p in daftar %}
                             <tr>
-                                <td class="text-nowrap">{{ p.waktu }}</td>
+                                <td class="text-nowrap">{{ p.waktu.strftime("%d-%m-%Y %H:%M") }}</td>
                                 <td><span class="badge text-bg-secondary">{{ p.subjek }}</span></td>
                                 <td>{{ p.pesan }}</td>
                             </tr>

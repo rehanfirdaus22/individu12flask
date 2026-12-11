@@ -3,26 +3,35 @@
 # Halaman: Beranda, Pencapaian, Dashboard Admin, dan Data Matakuliah (admin).
 # Tugas Individu 8: login session, peran (role), API dengan JWT, dan konfigurasi dari environment variable.
 
+
+
 import os
-from datetime import datetime
 
 from flask import Flask, abort, flash, redirect, render_template, request, session, url_for
 from flask_jwt_extended import (
     JWTManager, create_access_token, get_jwt, get_jwt_identity, jwt_required
 )
 from flask_wtf.csrf import CSRFError, CSRFProtect
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from auth import login_required, role_required, user_saat_ini
 from config import Config
 from data import BOBOT_NILAI, MATAKULIAH, PESAN_MASUK
+from extensions import db
 from forms import KontakForm, LoginForm, MatakuliahForm
+from models import Matakuliah, Pesan
 from users import USERS
 
-app = Flask(__name__)
+
+
+app = Flask(__name__, static_folder="public/static", static_url_path="/static")
 
 # Seluruh konfigurasi rahasia (SECRET_KEY, JWT_SECRET_KEY, dst.) dibaca dari environment variable lewat config.py
+# dibaca dari environment variable lewat config.py
 app.config.from_object(Config)
+
+db.init_app(app)
 
 # Melindungi semua request POST dengan token CSRF, termasuk form HTML biasa (tanpa FlaskForm)
 csrf = CSRFProtect(app)
@@ -55,12 +64,18 @@ def data_global():
 
 
 # ---------- Fungsi bantu ----------
-def hitung_statistik():
+def ambil_matakuliah():
+    """Semua matakuliah dari database, berurutan menurut id, lengkap dengan kolom bobot."""
+    daftar = db.session.scalars(db.select(Matakuliah).order_by(Matakuliah.id)).all()
+    return [{**mk.to_dict(), "bobot": BOBOT_NILAI[mk.nilai]} for mk in daftar]
+
+
+def hitung_statistik(daftar):
     """Menghitung ringkasan untuk stat card di dashboard."""
-    total = len(MATAKULIAH)
-    rata_bobot = sum(BOBOT_NILAI[mk["nilai"]] for mk in MATAKULIAH) / total if total else 0
-    jumlah_a = sum(1 for mk in MATAKULIAH if mk["nilai"] == "A")
-    jumlah_semester = len({mk["semester"] for mk in MATAKULIAH})
+    total = len(daftar)
+    rata_bobot = sum(mk["bobot"] for mk in daftar) / total if total else 0
+    jumlah_a = sum(1 for mk in daftar if mk["nilai"] == "A")
+    jumlah_semester = len({mk["semester"] for mk in daftar})
 
     return [
         {"label": "Total Matakuliah", "nilai": total, "warna": "primary",
@@ -74,13 +89,16 @@ def hitung_statistik():
     ]
 
 
-def matakuliah_dengan_bobot():
-    """Salinan data matakuliah yang ditambah kolom bobot."""
-    return [{**mk, "bobot": BOBOT_NILAI[mk["nilai"]]} for mk in MATAKULIAH]
-
-
-def id_matakuliah_baru():
-    return max((mk["id"] for mk in MATAKULIAH), default=0) + 1
+def simpan_ke_database(*objek):
+    """Menyimpan objek ke database. Mengembalikan True bila berhasil, False bila gagal."""
+    try:
+        db.session.add_all(objek)
+        db.session.commit()
+        return True
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception("Gagal menyimpan ke database")
+        return False
 
 
 def halaman_awal(role):
@@ -148,17 +166,18 @@ def kontak():
 
     # True hanya jika request POST, semua validator lolos, dan token CSRF benar
     if form.validate_on_submit():
-        PESAN_MASUK.append({
-            "waktu": datetime.now().strftime("%d-%m-%Y %H:%M"),
-            "username": pengguna["username"] if pengguna else None,
-            "nama": form.nama.data.strip(),
-            "email": form.email.data.strip(),
-            "telepon": form.telepon.data or "-",
-            "subjek": dict(form.subjek.choices)[form.subjek.data],
-            "pesan": form.pesan.data.strip(),
-        })
-        flash(f"Terima kasih, {form.nama.data.strip()}! Pesanmu sudah terkirim.", "success")
-        return redirect(url_for("kontak"))  # PRG: refresh tidak mengirim ulang data
+        pesan = Pesan(
+            username=pengguna["username"] if pengguna else None,
+            nama=form.nama.data.strip(),
+            email=form.email.data.strip(),
+            telepon=form.telepon.data or "-",
+            subjek=dict(form.subjek.choices)[form.subjek.data],
+            pesan=form.pesan.data.strip(),
+        )
+        if simpan_ke_database(pesan):
+            flash(f"Terima kasih, {pesan.nama}! Pesanmu sudah terkirim.", "success")
+            return redirect(url_for("kontak"))  # PRG: refresh tidak mengirim ulang data
+        flash("Pesan belum tersimpan karena database bermasalah. Coba lagi sebentar lagi.", "danger")
 
     # GET, atau POST yang gagal validasi: form ditampilkan lagi lengkap dengan pesan error
     return render_template("kontak.html", form=form)
@@ -176,7 +195,9 @@ def akun():
 @login_required
 @role_required("member")
 def pesan_saya():
-    milik_saya = [p for p in PESAN_MASUK if p.get("username") == session["username"]]
+    milik_saya = db.session.scalars(
+        db.select(Pesan).filter_by(username=session["username"]).order_by(Pesan.id.desc())
+    ).all()
     return render_template("pesan_saya.html", daftar=milik_saya[::-1])  # terbaru di atas
 
 
@@ -185,9 +206,10 @@ def pesan_saya():
 @login_required
 @role_required("admin")
 def admin_dashboard():
-    terbaru = matakuliah_dengan_bobot()[-5:][::-1]  # lima data terakhir, yang terbaru di atas
+    daftar = ambil_matakuliah()
+    terbaru = daftar[-5:][::-1]  # lima data terakhir, yang terbaru di atas
     return render_template(
-        "admin/dashboard.html", statistik=hitung_statistik(), terbaru=terbaru
+        "admin/dashboard.html", statistik=hitung_statistik(daftar), terbaru=terbaru
     )
 
 
@@ -195,7 +217,7 @@ def admin_dashboard():
 @login_required
 @role_required("admin")
 def admin_matakuliah():
-    return render_template("admin/matakuliah.html", daftar=matakuliah_dengan_bobot())
+    return render_template("admin/matakuliah.html", daftar=ambil_matakuliah())
 
 
 # Form 2 (admin): tambah matakuliah
@@ -206,15 +228,16 @@ def admin_tambah_matakuliah():
     form = MatakuliahForm()
 
     if form.validate_on_submit():
-        MATAKULIAH.append({
-            "id": id_matakuliah_baru(),
-            "nama": form.nama.data.strip().upper(),
-            "semester": form.semester.data,
-            "nilai": form.nilai.data,
-        })
-        flash(f'Matakuliah "{form.nama.data.strip().upper()}" berhasil ditambahkan.', "success")
-        return redirect(url_for("admin_dashboard"))  # PRG: data baru tampil di tabel dashboard
-
+        baru = Matakuliah(
+            nama=form.nama.data.strip().upper(),
+            semester=form.semester.data,
+            nilai=form.nilai.data,
+        )
+        if simpan_ke_database(baru):
+            flash(f'Matakuliah "{baru.nama}" berhasil ditambahkan.', "success")
+            return redirect(url_for("admin_dashboard"))  # PRG: data baru tampil di tabel dashboard
+        flash("Data belum tersimpan karena database bermasalah. Coba lagi sebentar lagi.", "danger")
+    
     return render_template("admin/tambah_matakuliah.html", form=form)
 
 
@@ -223,18 +246,27 @@ def admin_tambah_matakuliah():
 @login_required
 @role_required("admin")
 def admin_hapus_matakuliah(mk_id):
-    for mk in MATAKULIAH:
-        if mk["id"] == mk_id:
-            MATAKULIAH.remove(mk)
-            flash(f'Matakuliah "{mk["nama"]}" telah dihapus.', "warning")
-            return redirect(url_for("admin_matakuliah"))
-    abort(404)
+    mk = db.session.get(Matakuliah, mk_id)
+    if mk is None:
+        abort(404)
+
+    nama = mk.nama
+    try:
+        db.session.delete(mk)
+        db.session.commit()
+        flash(f'Matakuliah "{nama}" telah dihapus.', "warning")
+    except SQLAlchemyError:
+        db.session.rollback()
+        app.logger.exception("Gagal menghapus dari database")
+        flash("Data belum terhapus karena database bermasalah.", "danger")
+    return redirect(url_for("admin_matakuliah"))
 
 
 @app.route("/admin/pesan")
 @login_required
 @role_required("admin")
 def admin_pesan():
+    daftar = db.session.scalars(db.select(Pesan).order_by(Pesan.id.desc())).all()  # terbaru di atas
     return render_template("admin/pesan.html", daftar=PESAN_MASUK[::-1])  # terbaru di atas
 
 
@@ -264,7 +296,8 @@ def api_profil():
 @app.route("/api/matakuliah")
 @jwt_required()
 def api_matakuliah():
-    return {"jumlah": len(MATAKULIAH), "data": matakuliah_dengan_bobot()}
+    daftar = ambil_matakuliah()
+    return {"jumlah": len(daftar), "data": daftar()}
 
 
 # Dilindungi token dan peran: hanya token milik admin yang boleh membaca pesan masuk
@@ -273,6 +306,7 @@ def api_matakuliah():
 def api_pesan():
     if get_jwt()["role"] != "admin":
         return {"msg": "Hanya untuk admin yang boleh mengakses data ini."}, 403
+    daftar = db.session.scalars(db.select(Pesan).order_by(Pesan.id.desc())).all()
     return {"jumlah": len(PESAN_MASUK), "data": PESAN_MASUK}
 
 
@@ -289,9 +323,18 @@ def halaman_tidak_ditemukan(error):
 
 # Token CSRF hilang, salah, atau kedaluwarsa
 @app.errorhandler(CSRFError)
+def database_bermasalah(error):
+    db.session.rollback()
+    app.logger.exception("Kesalahan database")
+    if request.path.startswith("/api/"):
+        return {"msg": "Database tidak dapat diakses."}, 503
+    return render_template("503.html"), 503
+
+
+# Token CSRF hilang, salah, atau kedaluwarsa
+@app.errorhandler(CSRFError)
 def csrf_gagal(error):
     return render_template("400.html", alasan=error.description), 400
-
 
 if __name__ == "__main__":
     # Debug hanya menyala bila FLASK_DEBUG=1 (di file .env lokal). Di produksi dipakai gunicorn, bukan baris ini.

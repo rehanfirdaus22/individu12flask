@@ -7,7 +7,9 @@ from wtforms.validators import (
     DataRequired, Email, InputRequired, Length, NumberRange, Optional, Regexp, ValidationError
 )
 
-from data import MATAKULIAH, NILAI_PILIHAN
+from data import NILAI_PILIHAN
+from extensions import db
+from models import Matakuliah
 
 
 class AngkaField(IntegerField):
@@ -72,8 +74,10 @@ class MatakuliahForm(FlaskForm):
     # Validator kustom: dijalankan otomatis untuk field bernama "nama"
     def validate_nama(self, field):
         nama = field.data.strip().upper()
-        for mk in MATAKULIAH:
-            if mk["nama"] == nama and mk["semester"] == self.semester.data:
+        sudah_ada = db.session.scalar(
+            db.select(Matakuliah).filter_by(nama=nama, semester=self.semester.data)
+        )
+        if sudah_ada:
                 raise ValidationError("Matakuliah ini sudah ada di semester tersebut.")
 
 
@@ -88,3 +92,4 @@ class LoginForm(FlaskForm):
         DataRequired(message="Password wajib diisi."),
     ])
     submit = SubmitField("Login")
+    
